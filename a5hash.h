@@ -261,6 +261,29 @@ A5HASH_INLINE_F uint64_t a5hash_lu64( const uint8_t* const p ) A5HASH_NOEX
 	return( v );
 }
 
+/**
+ * @brief Branchless load of 1 to 3 bytes into the low 24 bits of a 32-bit
+ * unsigned integer (little-endian byte order). All accesses remain strictly
+ * within [0, len - 1] for `len` in [1, 3].
+ *
+ * @param p Load address.
+ * @param len Byte length, must be 1, 2, or 3.
+ */
+
+A5HASH_INLINE_F uint32_t a5hash_lu1to3( const uint8_t* const p,
+	const size_t len ) A5HASH_NOEX
+{
+	const size_t m1 = len >> 1;
+	const size_t m2 = len - 1;
+	const uint32_t b0 = p[ 0 ];
+	const uint32_t b1 = ( (uint32_t) p[ m1 ] << 8 ) &
+		(uint32_t) ( 0U - (uint32_t) m1 );
+	const uint32_t b2 = ( (uint32_t) p[ m2 ] << 16 ) &
+		(uint32_t) ( 0U - (uint32_t) ( m2 >> 1 ));
+
+	return( b0 | b1 | b2 );
+}
+
 /** @} */
 
 /**
@@ -404,17 +427,7 @@ A5HASH_INLINE_F uint64_t a5hash( const void* const Msg0, size_t MsgLen,
 	}
 	else
 	{
-		Seed1 ^= Msg[ 0 ];
-
-		if( --MsgLen != 0 )
-		{
-			Seed1 ^= (uint64_t) Msg[ 1 ] << 8;
-
-			if( --MsgLen != 0 )
-			{
-				Seed1 ^= (uint64_t) Msg[ 2 ] << 16;
-			}
-		}
+		Seed1 ^= a5hash_lu1to3( Msg, MsgLen );
 
 		goto _fin;
 	}
@@ -514,17 +527,7 @@ A5HASH_INLINE_F uint32_t a5hash32( const void* const Msg0, size_t MsgLen,
 
 			if( MsgLen != 0 )
 			{
-				a = Msg[ 0 ];
-
-				if( MsgLen != 1 )
-				{
-					a |= (uint32_t) Msg[ 1 ] << 8;
-
-					if( MsgLen != 2 )
-					{
-						a |= (uint32_t) Msg[ 2 ] << 16;
-					}
-				}
+				a = a5hash_lu1to3( Msg, MsgLen );
 			}
 
 			goto _fin;
@@ -657,17 +660,7 @@ A5HASH_INLINE uint64_t a5hash128( const void* const Msg0, size_t MsgLen,
 
 			if( MsgLen != 0 )
 			{
-				a = Msg[ 0 ];
-
-				if( --MsgLen != 0 )
-				{
-					a |= (uint64_t) Msg[ 1 ] << 8;
-
-					if( --MsgLen != 0 )
-					{
-						a |= (uint64_t) Msg[ 2 ] << 16;
-					}
-				}
+				a = a5hash_lu1to3( Msg, MsgLen );
 			}
 
 			goto _fin16;
